@@ -1,0 +1,24 @@
+# scarface-nx settings
+# SD path: sdmc:/switch/scarfacenx/settings.toml
+# Restart the game after editing.
+
+# Output buffer size. 1280x720 is the handheld panel and the safe default.
+# Docked: 1920x1080 is accepted on most TVs. Range: 320x240 .. 1920x1080, even numbers.
+output_width = 1280
+output_height = 720
+
+# Internal 3D render scale. 1.0 = native Xbox 480p; 1.5 = 720p internal; 0.75 = lighter.
+# Range 0.5 .. 2.0. Higher values cost GPU time.
+render_scale = 1.0
+
+# Experimental: skip the guest's 30 Hz wait for up to 60 fps. Can speed up game logic.
+experimental_60fps = false
+
+# Skip the publisher/logo videos before the main menu.
+skip_intro = false
+
+# Unlock every pause-menu cheat from a new game.
+all_cheats_unlocked = false
+
+# Anisotropic filtering: 0 = as the game asks, 2/4/8/16 = force this level.
+aniso = 0

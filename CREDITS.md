@@ -1,5 +1,9 @@
 # Credits & Attribution
 
+> Этот репозиторий — **Nintendo Switch порт** (`scarfacenx`) игры *Scarface: The World Is Yours*
+> (оригинальный Xbox), основанный на проектах ниже. Основной код платформенного слоя и Vulkan-рендерера
+> унаследован от LittleRecomp; описание ниже относится к оригинальным проектам, а не к текущему порту.
+
 **LittleRecomp** ([github.com/erickgxbriel/littlerecomp](https://github.com/erickgxbriel/littlerecomp)) is exclusively an **Android ARM64 port** of the PC static recompilation project **[efm-games/scarface-recomp](https://github.com/efm-games/scarface-recomp)**.
 
 All credit for reverse-engineering, static recompilation of the original Xbox executable (`default.xbe`), Xbox kernel/XDK HLE architecture, game-specific hooks, lighting/combiner fixes, save conversion, and the core runtime belongs to the original authors and upstream projects below. Our work in **LittleRecomp** focuses strictly on porting the platform layer, mobile Vulkan renderer, Android audio/input/UI, and mobile hardware tuning.

@@ -1,83 +1,156 @@
-# LittleRecomp — *Scarface: The World Is Yours* (Android ARM64 Port)
+# Scarface: The World Is Yours — Nintendo Switch port (`scarfacenx`)
 
-`v0.5.0-beta` | [Leia em Português (BR)](README.pt-BR.md) | [Credits & Attribution](CREDITS.md)
+Порт оригинальной Xbox-версии **Scarface: The World Is Yours** на **Nintendo Switch** (Atmosphere + hbmenu).
+Игровой x86-код из `default.xbe` статически рекомпилируется в C++ и собирается в NRO под AArch64
+(libnx + NVK/Vulkan).
 
-**LittleRecomp** ([github.com/erickgxbriel/littlerecomp](https://github.com/erickgxbriel/littlerecomp)) is an unofficial native **Android (`arm64-v8a`) + Vulkan 1.1 TBDR** port of **[efm-games/scarface-recomp](https://github.com/efm-games/scarface-recomp)** (static recompilation of the Original Xbox version of *Scarface: The World Is Yours*).
+Основано на [efm-games/scarface-recomp](https://github.com/efm-games/scarface-recomp),
+[XboxXBE-Recomp](https://github.com/TGP482/XboxXBE-Recomp) (TGP482) и платформенном слое
+[LittleRecomp](https://github.com/erickgxbriel/littlerecomp). Подробности — в [CREDITS.md](CREDITS.md).
 
-> [!IMPORTANT]
-> **Full Credits to the Original PC Port Author:**
-> All static recompilation work, Xbox reverse engineering, game-specific hooks, save conversion, and the core Xbox runtime were created by **[efm-games/scarface-recomp](https://github.com/efm-games/scarface-recomp)** (built with [Xbox XBE Recomp](https://github.com/TGP482/XboxXBE-Recomp) and [XenonRecomp](https://github.com/hedge-dev/XenonRecomp)).
-> **LittleRecomp** is exclusively the Android ARM64 porting layer (mobile Vulkan 1.1 TBDR renderer, Oboe audio, SDL3 touch/gamepad controls, ADPF thermal management, and PT-BR/EN setup UI).
-
-> [!NOTE]
-> **BYOG (Bring Your Own Game) — Zero Game Files Included:**
-> This public repository contains **source code only**. Neither this repository nor generated source code packages contain game assets, textures, audio, ISOs, or `default.xbe`. You must supply your own legally acquired copy of the **Original Xbox** release.
-
----
-
-## Requirements (Android)
-- **OS:** Android 11+ (API 30+), `arm64-v8a` device.
-- **GPU:** Vulkan 1.1+ compatible GPU (tested on ARM Mali-G68 MP4 / Exynos 1280).
-- **Game Copy:** Your own Original Xbox `.iso`, `.xiso`, or extracted folder containing `default.xbe` (USA/Europe `default.xbe` SHA-1: `9367786d1b3bc9b35208a29a7ddca29487af0f5d`). **PS2 and PC versions are NOT compatible.**
+> **BYOG — игра не входит в репозиторий и релиз.**
+> В репозитории только исходники порта и документация; в релизе — только `scarfacenx.nro`,
+> `settings.toml` и инструкция. XBE, образ диска, игровые ассеты и сгенерированный код игры
+> не публикуются. Нужна своя легальная копия оригинальной Xbox-версии игры.
 
 ---
 
-## Installation & Setup (100% On-Device, No PC Needed After Installing APK)
+## Скачать
 
-1. Install the `LittleRecomp` APK on your Android phone (allow unknown sources if prompted).
-2. Copy your Original Xbox `.iso` / `.xiso` (or extracted game folder) to your phone's internal storage or SD card.
-   *(Do **not** leave it inside a cloud drive stream like Google Drive without downloading it locally first.)*
-3. Open **LittleRecomp**:
-   - The Setup Assistant opens automatically in **Português (BR)** or **English** (with a language switcher at the top).
-   - Tap **Select ISO / XISO** (recommended — uses Android Storage Access Framework to stream directly from the `.iso`/`.xiso` without copying 3.2 GB and without needing extra storage permissions!).
-   - Alternatively, tap **Select Game Folder** to pick an extracted folder with `default.xbe` (requires "All Files Access" permission).
-4. Play with the on-screen touch controls or connect any Bluetooth/USB controller (Xbox / PlayStation / Switch).
-5. Tap **MENU** in the **top-right corner** at any time to adjust:
-   - **Graphics:** Internal resolution scale (`0.6x / 0.75x / 1.0x / 1.5x / 2.0x / 2.25x`), aspect mode (**True Ultrawide** default, Fullscreen Stretch, 16:9), single-pass FP16 upscaler (**Snapdragon GSR v1**, **FSR 1.0**, **Bilinear**), **Anisotropic Filtering** (`2x–16x`), **VSync**, **Swapchain Pre-Rotation**, **Light Textures (-75% VRAM)**, **Low-End Phone Preset**, optional **Fast Aux Effects (`0.5x`)** & **Smart DRS (FPS + Thermal)**, **Experimental 60 FPS**, big-core CPU pinning, and **Performance HUD** (**Off**, **FPS Only**, **Basic**, **Advanced**).
-   - **Controls:** Virtual touch opacity/toggle, **Touch Layout Editor**, **Touch Auto-Aim + Fire**, **Auto-Hide Touch With Gamepad**, **Controller Rumble**, and GTA-style driving preset (`modern_pad`).
-   - **Saves:** In-app Save Manager with slot metadata viewer, 2-tap deletion, and **Export/Import Backup (`.zip`)** via Android SAF.
-   - **Achievements:** 45 offline achievements (500 pts, aligned with RA #20684), O(1) 2 Hz RAM polling (0% FPS impact), **Hardcore `[HC]`** badge detection, retroactive save sync, and animated toast banners.
-   - **Game & Language:** UI language (`Auto / PT-BR / EN`), **Hybrid PT-BR Localization** (native `TextBible` menus + HD TrueType subtitle overlay + external `mods/ptbr/*.tsv` packs), **`mods/` File Override Layer**, **Import Mod / PT-BR Pack (`.zip`)**, Skip Intro, and Pause Cheats.
+- **Релиз v0.1.0:** https://github.com/VadimVF2312/scarface-nx/releases/tag/v0.1.0
+- `scarfacenx.nro` — 34 516 989 Б, SHA-1 `92D9C29A47A41968EC72B093369C29D12F33A59B`
+- `settings.toml` — 923 Б, SHA-1 `3A0F7832BBC15600926C6BBBF836EA34E76AA06A`
+- `INSTALL.txt` — инструкция по установке
 
----
+## Что нужно
 
-## Mobile Features Implemented in LittleRecomp
-- **Native Vulkan 1.1 / 1.2+ TBDR Renderer:** `LAZILY_ALLOCATED` + `TRANSIENT_ATTACHMENT` depth buffers (zero DRAM spills), render-pass coalescing, **True Ultrawide 20:9** perspective correction, Vulkan 1.2/1.3 `VK_KHR_timeline_semaphore` fast path (with 1.1 fence fallback), pre-pass `upload_cmd` texture streaming, `TexSlabAllocator` (16 MB VRAM slabs), `MemSigFast()` 64-bit texture hashing, persistent `VkPipelineCache` + SPIR-V disk cache (`spv_cache.bin`), and 512 KB ISO LRU cache.
-- **Universal Compatibility:** Dynamic `features.textureCompressionBC` check (ARM64 NEON BC1–BC3 decode runs only on mobile GPUs lacking native BCn), dynamic `cpuinfo_max_freq` heterogeneous CPU big-core detection, and dynamic `libandroid.so` ADPF / Thermal status loading.
-- **FP16 Single-Pass Upscaling:** Snapdragon GSR v1 (default), FSR 1.0 EASU+RCAS, and Bilinear with hardware gamma LUT.
-- **Low-Latency Audio & Controls:** Google Oboe (AAudio / OpenSL ES) mixing DirectSound + Xbox ADPCM, arcade vector touch overlay with custom layout editor, and physical controller support.
+- Switch с **Atmosphere + hbmenu**.
+- Запуск **только через title takeover** (зажать **R** на любой установленной игре → hbmenu),
+  не через Album: в applet-режиме не хватит памяти.
+- Своя легальная копия **оригинальной Xbox-версии** Scarface: The World Is Yours.
+  Подходит `default.xbe` SHA-1 `9367786d1b3bc9b35208a29a7ddca29487af0f5d`
+  (USA/Europe). PS2, PC и Xbox 360 версии не подходят.
+- SD-карта: свободно не менее ~3,4 ГБ.
 
----
+## Установка на SD
 
-## Building From Source (Linux x86_64 -> Android ARM64)
+`sdmc:/` — корень SD-карты. Нужны распакованные файлы игры; ISO на SD не требуется.
 
-This repository does **not** ship `generated/` files (they are generated locally from your own `default.xbe`).
-
-### Prerequisites
-- Linux x86_64 with CMake 3.25+, Ninja, Python 3, Clang/LLVM
-- **Android NDK** installed at `/opt/android-ndk` (e.g. NDK r27+ with `aarch64` sysroot and `sources/third_party/shaderc`)
-- Your Original Xbox `default.xbe` placed in `scarface-recomp/assets/` (and generated `generated/game/x86_recomp.*.cpp` built via `xbe_recomp` from [XboxXBE-Recomp](https://github.com/TGP482/XboxXBE-Recomp))
-
-### Configure & Build APK
-```bash
-cmake -S port/android -B out/android-arm64-phase1 -G Ninja \
-  -DCMAKE_TOOLCHAIN_FILE=/opt/android-ndk/build/cmake/android.toolchain.cmake \
-  -DANDROID_ABI=arm64-v8a \
-  -DANDROID_PLATFORM=android-30 \
-  -DSCARFACE_BUILD_ANDROID_APP=ON \
-  -DCMAKE_BUILD_TYPE=Release
-
-# Build debug APK:
-bash port/android/build_apk.sh
-
-# Build release APK (debuggable=false, stripped, 16 KB page-aligned):
-BUILD_TYPE=release bash port/android/build_apk.sh
+```text
+sdmc:/
+└── switch/
+    ├── scarfacenx.nro                  ← scarfacenx.nro из релиза
+    └── scarfacenx/
+        ├── game/                       ← содержимое папки с игрой (НЕ папка Scarface целиком)
+        │   ├── default.xbe
+        │   ├── cement.rcf
+        │   ├── movies.rcf
+        │   ├── char_snd1..4.rcf
+        │   ├── sound1..32.rcf
+        │   ├── saveimage.xbx
+        │   ├── titleimage.xbx
+        │   ├── settings.toml           ← settings.toml из релиза
+        │   └── img/
+        │       └── dspimage.bin
+        ├── hdd/                        ← создаст NRO (сейвы)
+        ├── logs/                       ← создаст NRO (логи)
+        └── cache/                      ← создаст NRO (кэш шейдеров)
 ```
 
-Custom release signing can be configured via `SCARFACE_KEYSTORE`, `SCARFACE_KEY_ALIAS`, and `SCARFACE_KEY_PASS`.
+1. Скопировать `scarfacenx.nro` в `sdmc:/switch/scarfacenx.nro`.
+2. Скопировать **содержимое** папки с игрой в `sdmc:/switch/scarfacenx/game/`
+   (не саму папку `Scarface`; в `game/` должно быть 43 файла).
+3. Скопировать `settings.toml` в `sdmc:/switch/scarfacenx/game/settings.toml`.
 
----
+Если `game/settings.toml` отсутствует, NRO при первом запуске создаст
+`sdmc:/switch/scarfacenx/settings.toml` из встроенных значений. Если есть оба файла,
+используется `game/settings.toml`.
 
-## Upstream PC Port
+## Запуск
 
-For the original Windows Direct3D 12 port, XBE recompilation tooling notes, save format documentation, and Windows releases, visit **[efm-games/scarface-recomp](https://github.com/efm-games/scarface-recomp)**.
+1. На главном экране Switch наведитесь на любую установленную игру, зажмите **R** и запустите её —
+   откроется hbmenu в режиме title takeover.
+2. В hbmenu откройте `switch/scarfacenx.nro`.
+3. Первый запуск может занять время: компилируются шейдеры и загружаются RCF.
+
+- Логи: `sdmc:/switch/scarfacenx/logs/scarface_*.log`, `boot.txt`.
+- Сейвы: `sdmc:/switch/scarfacenx/hdd/`.
+- Если старый профиль вызывает ошибку — удалите папку `hdd` целиком и создайте профиль заново.
+
+## Настройки `settings.toml`
+
+Файл плоский, редактируется вручную; после правки перезапустите игру.
+
+| Ключ | По умолчанию | Описание |
+|---|---|---|
+| `output_width` | `1280` | Ширина выходного буфера (`320..1920`, чётная) |
+| `output_height` | `720` | Высота выходного буфера (`240..1080`, чётная) |
+| `render_scale` | `1.0` | Внутренний масштаб 3D (`0.5..2.0`; `1.5` = 720p) |
+| `experimental_60fps` | `false` | Пропуск 30 Гц ожидания гостя (экспериментально) |
+| `skip_intro` | `false` | Пропуск логотипов перед меню |
+| `all_cheats_unlocked` | `false` | Открыть все читы в паузе |
+| `aniso` | `0` | Анизотропная фильтрация: `0` = как просит игра, `2/4/8/16` = форсировать |
+
+Для docked можно попробовать `output_width = 1920`, `output_height = 1080`.
+В логе должны появиться строки `settings: using ...`, `settings: output=...`,
+`display: output buffer ...`, `vk: swapchain ...`.
+
+## Управление
+
+Кнопки по позиции, как на Xbox: нижняя (B) = A, правая (A) = B, левая (Y) = X,
+верхняя (X) = Y; ZL/ZR = LT/RT, L/R = white/black, стики = стики, нажатия стиков = L3/R3,
+**+** = Start, **−** = Back. Подробнее — в [docs/controls.md](docs/controls.md).
+
+## Известные ограничения
+
+- Текущая сборка (`icon + settings + save-fix`) на консоли ещё не проверялась. В прошлом запуске
+  игра доходила до старта, но экран оставался чёрным (`draws/f=0`); в сборке добавлена диагностика
+  потоков, файлов и сейвов.
+- Гамма-рампа игры на Switch пока не применяется.
+- `render_scale > 1.0` и разрешение 1080p на консоли не проверялись.
+- У `efm-games/scarface-recomp` и LittleRecomp нет явной лицензии; `sdk/` распространяется по MIT
+  (см. [sdk/LICENSE](sdk/LICENSE)). Перед повторным использованием учитывайте права авторов.
+
+## Сборка из исходников
+
+В репозиторий не входит `generated/` — код игры генерируется локально из вашего `default.xbe`.
+
+Нужны:
+
+- devkitPro / devkitA64 с libnx (CMake, Ninja);
+- сгенерированные `generated/game` (через `xbe_recomp` из XboxXBE-Recomp SDK);
+- `third_party/nvk` (`libvulkan.a` + заголовки) и `third_party/glslang` — уже лежат в репозитории.
+
+Пример конфигурации (пути к toolchain зависят от окружения, см. `HANDOFF.md`):
+
+```bash
+cmake -S port/switch -B build/switch-vk -G Ninja \
+  -DCMAKE_TOOLCHAIN_FILE=$DEVKITPRO/cmake/Switch.cmake \
+  -DCMAKE_BUILD_TYPE=Release \
+  -DSCARFACE_SWITCH_VULKAN=ON
+cmake --build build/switch-vk -j4
+```
+
+Инструкции по сборке NVK/glslang, проверке NRO и тестированию на консоли:
+[PORTING.md](PORTING.md), [HANDOFF.md](HANDOFF.md), [TESTING.md](TESTING.md).
+
+## Структура
+
+- `port/switch/` — платформенный слой Switch: libnx, NVK/Vulkan, glslang, звук, ввод, настройки, иконка.
+- `sdk/` — XboxXBE-Recomp SDK: рекомпилятор, HLE ядра Xbox, D3D8, DSound, XInput, файлы.
+- `port/android/` — общие файлы Vulkan-рендерера, унаследованные от LittleRecomp.
+- `src/game/` — хуки конкретной игры.
+- `third_party/` — NVK (Mesa) и glslang для Switch.
+- `config/game.toml` — конфигурация рекомпиляции.
+- `docs/`, `STATUS.md`, `PORTING.md`, `TESTING.md`, `HANDOFF.md`, `WORKLOG.md`.
+
+## Благодарности
+
+- [efm-games/scarface-recomp](https://github.com/efm-games/scarface-recomp) — оригинальный PC-порт,
+  реверс-инжиниринг, хуки, HLE-архитектура.
+- [TGP482/XboxXBE-Recomp](https://github.com/TGP482/XboxXBE-Recomp) — SDK статической рекомпиляции XBE (MIT).
+- [LittleRecomp](https://github.com/erickgxbriel/littlerecomp) — платформенный слой и Vulkan-рендерер.
+- [XenonRecomp](https://github.com/hedge-dev/XenonRecomp), SDL3, Dear ImGui, glslang, Mesa/NVK, Zydis, toml++.
+
+*Scarface: The World Is Yours* — торговая марка правообладателей. Проект некоммерческий, фанатский,
+распространяется без игровых файлов.

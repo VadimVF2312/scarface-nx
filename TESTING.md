@@ -1,27 +1,32 @@
 # TESTING — запуск на Nintendo Switch
 
-Последний проверенный на консоли NRO (`_005`) прожил 83+ с: NVK/glslang/audout работают, но экран
-чёрный — гость отдаёт пустые кадры (`draws/f=0`), причина не установлена. Текущая сборка
-(`build/switch-vk/scarfacenx.nro`, SHA-1 `92D9C29A…`) добавляет к прежней диагностике иконку с названием,
-`settings.toml` и fix сейвов:
-`files.cpp` больше не держит 64-КиБ stdio-буфер, делает seek перед каждым transfer, `fflush` после
-записи и читает живой размер файла. Каждые 10 с печатается состояние гостевых потоков
-(`thread X: last <export> ... <wait object>`), логируются чтения `dspimage.bin`, `cement.rcf`,
-`movies.rcf` и операции `files: save ...`. Ниже — раскладка SD, запуск, save/load и что вернуть.
+Предыдущая сборка (`icon + settings + save-fix`, SHA-1 `92D9C29A…`) проверена на консоли в
+`scarface_011.log`: title takeover, `render_scale=1.50`, 1280×720, ~30 fps, звук/сейвы/управление,
+лог шёл 700+ с. В ней найдены и исправлены в текущей сборке
+(`build/switch-vk/scarfacenx.nro`, SHA-1 `5468BC6F…`, 34 537 469 Б):
+- фризы 2–6 с из-за синхронной записи `cache/shaders.cache` и `cache/pipeline.cache` на SD внутри
+  `Present` (`vk_sh: saved 146 SPIR-V shaders` в 635.8 с → 6.3 fps, 9.1 fps в 59.5 с). Теперь снимок
+  кэша делается на потоке рендера, а запись идёт в фоновом потоке пониженного приоритета;
+  `WriteFileAtomic` корректно заменяет файл на FatFs (remove + rename, fallback copy);
+- хвост лога терялся после 15 с (stdio-буфер не сбрасывался). Теперь лог на Switch сбрасывается на SD
+  не реже раза в секунду, а предупреждения (`warn`/`error`) — сразу;
+- добавлены предупреждения о медленных кадрах: `vk_backend: ... ms since previous present` и
+  `Present took ... ms` (порог 300 мс), они попадают в лог немедленно.
+
+Ниже — раскладка SD, запуск, save/load и что вернуть.
 
 **Что уже подтверждено**: NVK создал device и swapchain 1280×720, гость зарезервировал 4 ГиБ, D3D и
 `vk_backend` инициализировались, glslang скомпилировал shaders, первый кадр отдан blit'ом на
-1280×720 (`scarface_003.log`), `audout` открылся 48 кГц/2 ch, фидер поставил 4 буфера. Пятый запуск
-(`scarface_005`): `std::bad_alloc` больше нет — гость передал в DSound размер `0xFFFFFFFF`, гвард
-отверг вызов, игра продолжила работу; рендер пустой, после 3,4 с нет ни одного `open`, в логе
-`missing D:\scriptc\state\*.cso` и `missing D:\art\movies\*.bik`. Для проверки нужен **свежий NRO**
-из `build/switch-vk/scarfacenx.nro` (SHA-1 `92D9C29A…`, icon + settings + save-fix).
+1280×720 (`scarface_003.log`), `audout` открылся 48 кГц/2 ch, фидер поставил 4 буфера. В
+`scarface_011.log` игра дошла до геймплея (700+ с, ~30 fps, `render_scale=1.50`, heap стабилен).
+Для проверки нужен **свежий NRO** из `build/switch-vk/scarfacenx.nro` (SHA-1 `5468BC6F…`, фоновые
+кэши + flush лога + диагностика фризов).
 
 ## 1. Что нужно
 
 - Switch с Atmosphere + hbmenu (или любой способ запускать homebrew NRO).
-- SD-карта: **свободно ≥ 3,4 ГБ** (игра 3 359 478 377 Б + NRO 34 516 989 Б + логи).
-- Распакованный образ: `C:\Users\defja\Desktop\ScarfaceXbox\Scarface` (43 файла, 3,13 ГиБ).
+- SD-карта: **свободно ≥ 3,4 ГБ** (игра 3 359 478 377 Б + NRO 34 537 469 Б + логи).
+- Распакованный образ: `C:\Games\Recompile Games\ScarfaceXbox\Scarface` (43 файла, 3,13 ГиБ).
   Это не ISO: `.xiso.iso` (3,36 ГБ) на SD **не нужен** и NRO его не читает.
 
 ## 2. Раскладка SD
@@ -31,7 +36,7 @@
 ```
 sdmc:/
 └── switch/
-    ├── scarfacenx.nro                  ← build/switch-vk/scarfacenx.nro (34 516 989 Б)
+    ├── scarfacenx.nro                  ← build/switch-vk/scarfacenx.nro (34 537 469 Б)
     └── scarfacenx/
         ├── game/
         │   ├── default.xbe             ← 4 718 592 Б
@@ -157,7 +162,7 @@ ZL/ZR = LT/RT (прицел/огонь), L/R = white/black, стики = сти�
 
 - **Чёрный экран, лог пуст** — NRO не запустился или hbmenu в applet-режиме. Смотрите
   `boot.txt`: если в нём нет даже `main`, NRO не стартовал. Проверьте title takeover и что
-  NRO — именно 34 516 989 Б (не обрезан FTP).
+  NRO — именно 34 537 469 Б (не обрезан FTP).
 - **`vk: vkCreateInstance failed`** — NVK не инициализировался; нужны `boot.txt` и полный лог.
 - **`vk: NVK exposed no physical device`** — nvdrv/nvInitialize; туда же `boot.txt`.
 - **`memory: ... failed` / `guest space NOT reserved`** — не хватило памяти (applet-режим) или

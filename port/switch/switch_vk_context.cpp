@@ -12,8 +12,10 @@
 #include <vulkan/vulkan_vi.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <thread>
 
 #include "core/log.h"
 #include "switch_platform.h"
@@ -189,6 +191,7 @@ bool Context::Init(SDL_Window*, const std::filesystem::path& cache_dir) {
 }
 
 void Context::Shutdown() {
+    StopCacheWriter();
     if (device_ != VK_NULL_HANDLE) vkDeviceWaitIdle(device_);
     SaveCaches();
     shader_cache_.Shutdown();
@@ -380,16 +383,8 @@ void Context::EndPublishSlot(int slot, bool, uint64_t generation) {
     if (generation == 1) LOGR("vk: first frame presented (%dx%d -> %dx%d)", mb->width, mb->height, extent_.width,
                               extent_.height);
     last_presented_gen_ = generation;
-
-    // The Android context saves its caches on exit and suspend; this front end leaves through _Exit with the guest
-    // render thread still running, so the only safe moment is here, on the render thread between frames. The doubling
-    // schedule (10 s, 20 s, 40 s, ... of presents) keeps the SD writes rare and each one bounded.
-    static uint64_t next_cache_save = 600;
-    if (generation >= next_cache_save) {
-        SaveCaches();
-        next_cache_save = generation * 2;
-        LOGI("vk: pipeline and shader caches saved at present %llu", (unsigned long long)generation);
-    }
+    // Cache persistence is scheduled by vk_backend (SaveCachesAsync) and handled by the background writer thread;
+    // nothing on this per-frame path touches the SD card.
 }
 
 void Context::InvalidatePublished() {}
@@ -547,21 +542,126 @@ void Context::LoadPipelineCache() {
     }
 }
 
+namespace {
+
+uint64_t SteadyMs() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+}  // namespace
+
+// Runs off the render thread: all Vulkan state was copied on the render thread before the job was queued, so this
+// loop only touches SD files. Priority is lowered so shader/pipeline writes never compete with the game's threads.
+void Context::CacheWriterLoop() {
+    svcSetThreadPriority(CUR_THREAD_HANDLE, 0x35);
+    for (;;) {
+        CacheSaveJob job;
+        {
+            std::unique_lock<std::mutex> lk(cache_save_mutex_);
+            cache_save_cv_.wait(lk, [this] {
+                return cache_writer_stop_ || pending_cache_job_.has_shader || pending_cache_job_.has_pipeline;
+            });
+            if (!pending_cache_job_.has_shader && !pending_cache_job_.has_pipeline) {
+                if (cache_writer_stop_) break;
+                continue;
+            }
+            job = std::move(pending_cache_job_);
+            pending_cache_job_ = CacheSaveJob{};
+        }
+        const uint64_t t0 = SteadyMs();
+        if (job.has_shader) {
+            const std::filesystem::path path = cache_dir_ / "shaders.cache";
+            if (vk_sh::WriteFileAtomic(path, job.shader_bytes.data(), job.shader_bytes.size())) {
+                shader_cache_.MarkSaved(job.shader_version);
+                LOGR("vk_sh: saved %zu SPIR-V shaders to %s in background (%llu ms)", job.shader_count,
+                     path.string().c_str(), (unsigned long long)(SteadyMs() - t0));
+            } else {
+                LOGW("vk_sh: failed to save %s in background", path.string().c_str());
+            }
+        }
+        if (job.has_pipeline) {
+            const std::filesystem::path path = cache_dir_ / "pipeline.cache";
+            if (vk_sh::WriteFileAtomic(path, job.pipeline_bytes.data(), job.pipeline_bytes.size())) {
+                LOGR("vk: saved pipeline.cache (%zu bytes) in background (%llu ms)", job.pipeline_bytes.size(),
+                     (unsigned long long)(SteadyMs() - t0));
+            } else {
+                LOGW("vk: failed to save %s in background", path.string().c_str());
+            }
+        }
+    }
+}
+
+void Context::StopCacheWriter() {
+    {
+        std::lock_guard<std::mutex> lk(cache_save_mutex_);
+        cache_writer_stop_ = true;
+    }
+    cache_save_cv_.notify_all();
+    if (save_thread_.joinable()) save_thread_.join();
+    std::lock_guard<std::mutex> lk(cache_save_mutex_);
+    cache_writer_stop_ = false;
+    pending_cache_job_ = CacheSaveJob{};
+}
+
 void Context::SaveCaches() {
     if (device_ == VK_NULL_HANDLE) return;
     shader_cache_.FlushToDisk();
-    if (pipeline_cache_ == VK_NULL_HANDLE) return;
+    if (pipeline_cache_ == VK_NULL_HANDLE || cache_dir_.empty()) return;
     size_t size = 0;
     if (vkGetPipelineCacheData(device_, pipeline_cache_, &size, nullptr) != VK_SUCCESS || !size) return;
     std::vector<uint8_t> blob(size);
     if (vkGetPipelineCacheData(device_, pipeline_cache_, &size, blob.data()) != VK_SUCCESS || !size) return;
-    if (FILE* f = std::fopen((cache_dir_ / "pipeline.cache").string().c_str(), "wb")) {
-        std::fwrite(blob.data(), 1, size, f);
-        std::fclose(f);
+    const std::filesystem::path path = cache_dir_ / "pipeline.cache";
+    if (!vk_sh::WriteFileAtomic(path, blob.data(), size)) {
+        LOGW("vk: failed to save %s", path.string().c_str());
+        return;
     }
+    LOGR("vk: saved pipeline.cache (%zu bytes)", size);
 }
 
-void Context::SaveCachesAsync() { SaveCaches(); }
+void Context::SaveCachesAsync() {
+    if (device_ == VK_NULL_HANDLE || cache_dir_.empty()) return;
+    CacheSaveJob job;
+    std::vector<uint8_t> shader_bytes;
+    uint64_t shader_version = 0;
+    size_t shader_count = 0;
+    if (shader_cache_.SaveSnapshot(shader_bytes, shader_version, shader_count)) {
+        job.shader_bytes = std::move(shader_bytes);
+        job.shader_version = shader_version;
+        job.shader_count = shader_count;
+        job.has_shader = true;
+    }
+    if (pipeline_cache_ != VK_NULL_HANDLE) {
+        size_t size = 0;
+        if (vkGetPipelineCacheData(device_, pipeline_cache_, &size, nullptr) == VK_SUCCESS && size) {
+            job.pipeline_bytes.resize(size);
+            if (vkGetPipelineCacheData(device_, pipeline_cache_, &size, job.pipeline_bytes.data()) == VK_SUCCESS &&
+                size) {
+                job.pipeline_bytes.resize(size);
+                job.has_pipeline = true;
+            } else {
+                job.pipeline_bytes.clear();
+            }
+        }
+    }
+    if (!job.has_shader && !job.has_pipeline) return;
+    const size_t shader_bytes_size = job.shader_bytes.size();
+    const size_t pipeline_bytes_size = job.pipeline_bytes.size();
+    {
+        std::lock_guard<std::mutex> lk(cache_save_mutex_);
+        // A newer snapshot supersedes one that has not started writing yet (its shader image contains every compiled
+        // shader, because MarkSaved only clears dirty_ for the exact snapshot version).
+        pending_cache_job_ = std::move(job);
+        if (!save_thread_.joinable()) {
+            cache_writer_stop_ = false;
+            save_thread_ = std::thread([this] { CacheWriterLoop(); });
+        }
+    }
+    cache_save_cv_.notify_one();
+    LOGR("vk: cache snapshot queued for background save (shaders=%zu bytes, pipeline=%zu bytes)", shader_bytes_size,
+         pipeline_bytes_size);
+}
 
 uint32_t Context::FindMemoryType(uint32_t type_bits, VkMemoryPropertyFlags required,
                                  VkMemoryPropertyFlags preferred) const {

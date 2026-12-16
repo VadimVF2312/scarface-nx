@@ -3932,6 +3932,18 @@ void VulkanBackend::Present(const Surface& front) {
     if (!dev_ || !ctx_) return;
     if (CurFrame().pool == VK_NULL_HANDLE) return;
     const auto p_t0 = std::chrono::steady_clock::now();
+    if (presents_ > 0) {
+        const double gap_ms = std::chrono::duration<double, std::milli>(p_t0 - last_present_tp_).count();
+        if (gap_ms >= 300.0) {
+            static uint32_t slow_gap_logs = 0;
+            if (slow_gap_logs < 10 || (slow_gap_logs % 50) == 0) {
+                LOGW("vk_backend: %.0f ms since previous present (presents=%llu, draws/f so far=%llu)",
+                     gap_ms, static_cast<unsigned long long>(presents_),
+                     static_cast<unsigned long long>(total_draws_));
+            }
+            ++slow_gap_logs;
+        }
+    }
     const uint64_t wait_before = sec_wait_ns_;
     if (CurFrame().cmd == VK_NULL_HANDLE) BeginCommandBuffer();
 
@@ -4004,6 +4016,17 @@ void VulkanBackend::Present(const Surface& front) {
     uint64_t p_ns = uint64_t(std::chrono::duration_cast<std::chrono::nanoseconds>(now - p_t0).count());
     uint64_t w_ns = sec_wait_ns_ - wait_before;
     if (p_ns > w_ns) sec_cpu_ns_ += (p_ns - w_ns);
+    if (p_ns >= 300000000ull) {
+        // Present itself (GPU waits, swapchain, cache snapshot) should stay in the low milliseconds; anything this
+        // long is a visible hitch and is written as a warning so the log flushes immediately.
+        static uint32_t slow_present_logs = 0;
+        if (slow_present_logs < 10 || (slow_present_logs % 50) == 0) {
+            LOGW("vk_backend: Present took %.0f ms (cpu=%.1f ms, wait=%.1f ms, presents=%llu)",
+                 double(p_ns) / 1e6, double(p_ns > w_ns ? p_ns - w_ns : 0) / 1e6, double(w_ns) / 1e6,
+                 static_cast<unsigned long long>(presents_));
+        }
+        ++slow_present_logs;
+    }
     double el = std::chrono::duration<double>(now - fps_t_).count();
     if (el >= 0.5) {
         fps_val_ = float(fps_frames_ / el);
@@ -4011,7 +4034,8 @@ void VulkanBackend::Present(const Surface& front) {
         fps_t_ = now;
     }
 
-    // Periodically save newly compiled shaders/pipelines to disk off the render thread (~60s)
+    // Periodically snapshot newly compiled shaders/pipelines (~60s). On Switch this only copies the data on the render
+    // thread and hands it to a background writer; no SD card I/O happens here.
     if ((presents_ - last_cache_save_present_) >= 1800 &&
         (psos_.size() != last_saved_pso_count_ || ctx_->Shaders().ModuleCount() != last_saved_spv_count_)) {
         ctx_->SaveCachesAsync();

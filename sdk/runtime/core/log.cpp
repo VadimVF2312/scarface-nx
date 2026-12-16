@@ -22,6 +22,7 @@ static std::mutex g_mutex;
 static FILE* g_file = nullptr;
 static std::string g_path;
 static auto g_start = std::chrono::steady_clock::now();
+static auto g_last_flush = g_start;
 
 #ifdef NDEBUG
 // XBE_VERBOSE=1 in a release build keeps the Info and Warn lines too, for finding where a game stops. The Switch has
@@ -48,6 +49,7 @@ static int RunNumber(const fs::path& file, const std::string& prefix) {
 
 void Init(const std::string& dir, const std::string& prefix, bool append) {
     std::lock_guard<std::mutex> lock(g_mutex);
+    g_last_flush = std::chrono::steady_clock::now();
     std::error_code ec;
     fs::create_directories(dir, ec);
     if (!kVerbose) {
@@ -86,9 +88,15 @@ void Write(Level lv, const char* fmt, ...) {
     if (g_file) {
         std::fwrite(line, 1, size_t(n), g_file);
 #ifdef __SWITCH__
-        // early bring-up: keep the first 15 s on the card, a hard hang otherwise loses the tail of the log
-        const double since_init = std::chrono::duration<double>(std::chrono::steady_clock::now() - g_start).count();
-        if (since_init < 15.0 || lv >= Level::Warn) std::fflush(g_file);
+        // Keep the tail on the SD card: a hard hang or reset would otherwise lose everything in the stdio buffer.
+        // The first 15 s flush every line; afterwards at most once a second (warn/error always flush at once).
+        const auto now = std::chrono::steady_clock::now();
+        const double since_init = std::chrono::duration<double>(now - g_start).count();
+        if (since_init < 15.0 || lv >= Level::Warn ||
+            std::chrono::duration<double>(now - g_last_flush).count() >= 1.0) {
+            std::fflush(g_file);
+            g_last_flush = now;
+        }
 #else
         if (lv >= Level::Warn) std::fflush(g_file);
 #endif

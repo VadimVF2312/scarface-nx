@@ -953,6 +953,52 @@ constexpr uint32_t kSpvCacheVer = 4u;
 
 }  // namespace
 
+bool WriteFileAtomic(const std::filesystem::path& dst, const void* data, size_t size) {
+    if (dst.empty()) return false;
+    std::error_code ec;
+    if (!dst.parent_path().empty()) std::filesystem::create_directories(dst.parent_path(), ec);
+    std::filesystem::path tmp = dst;
+    tmp += ".tmp";
+    const std::string tmp_s = tmp.string();
+    const std::string dst_s = dst.string();
+    FILE* f = std::fopen(tmp_s.c_str(), "wb");
+    if (!f) return false;
+    bool ok = size == 0 || std::fwrite(data, 1, size, f) == size;
+    if (std::fflush(f) != 0) ok = false;
+    if (std::fclose(f) != 0) ok = false;
+    if (!ok) {
+        std::remove(tmp_s.c_str());
+        return false;
+    }
+    // FatFs does not replace an existing destination, so remove it first; if rename still fails, copy the bytes.
+    std::remove(dst_s.c_str());
+    if (std::rename(tmp_s.c_str(), dst_s.c_str()) != 0) {
+        bool copied = false;
+        if (FILE* in = std::fopen(tmp_s.c_str(), "rb")) {
+            if (FILE* out = std::fopen(dst_s.c_str(), "wb")) {
+                char buf[16384];
+                size_t n = 0;
+                copied = true;
+                while ((n = std::fread(buf, 1, sizeof(buf), in)) > 0) {
+                    if (std::fwrite(buf, 1, n, out) != n) {
+                        copied = false;
+                        break;
+                    }
+                }
+                if (std::fflush(out) != 0) copied = false;
+                if (std::fclose(out) != 0) copied = false;
+            }
+            std::fclose(in);
+        }
+        std::remove(tmp_s.c_str());
+        if (!copied) {
+            std::remove(dst_s.c_str());
+            return false;
+        }
+    }
+    return true;
+}
+
 bool ShaderCache::Init(VkDevice device, const std::filesystem::path& cache_file) {
     std::lock_guard<std::mutex> lk(lock_);
     device_ = device;
@@ -980,28 +1026,58 @@ void ShaderCache::LoadFromDisk() {
     LOGR("vk_sh: loaded %zu cached SPIR-V shaders from %s", spv_cache_.size(), cache_file_.c_str());
 }
 
-void ShaderCache::FlushToDisk() {
-    std::lock_guard<std::mutex> lk(lock_);
-    if (!dirty_ || cache_file_.empty()) return;
-    std::error_code ec;
-    std::filesystem::create_directories(cache_file_.parent_path(), ec);
-    std::filesystem::path tmp = cache_file_;
-    tmp += ".tmp";
-    {
-        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
-        if (!f) return;
-        const uint32_t hdr[2] = {kSpvCacheMagic, kSpvCacheVer};
-        f.write(reinterpret_cast<const char*>(hdr), sizeof(hdr));
-        for (const auto& [k, spv] : spv_cache_) {
-            uint32_t words = static_cast<uint32_t>(spv.size());
-            f.write(reinterpret_cast<const char*>(&k), sizeof(k));
-            f.write(reinterpret_cast<const char*>(&words), sizeof(words));
-            f.write(reinterpret_cast<const char*>(spv.data()), std::streamsize(words) * 4);
+void ShaderCache::SerializeLocked(std::vector<uint8_t>& out) const {
+    size_t total = 2 * sizeof(uint32_t);
+    for (const auto& [k, spv] : spv_cache_) total += sizeof(uint64_t) + sizeof(uint32_t) + spv.size() * sizeof(uint32_t);
+    out.resize(total);
+    uint8_t* p = out.data();
+    const uint32_t hdr[2] = {kSpvCacheMagic, kSpvCacheVer};
+    std::memcpy(p, hdr, sizeof(hdr));
+    p += sizeof(hdr);
+    for (const auto& [k, spv] : spv_cache_) {
+        const uint32_t words = static_cast<uint32_t>(spv.size());
+        std::memcpy(p, &k, sizeof(k));
+        p += sizeof(k);
+        std::memcpy(p, &words, sizeof(words));
+        p += sizeof(words);
+        if (words) {
+            std::memcpy(p, spv.data(), size_t(words) * sizeof(uint32_t));
+            p += size_t(words) * sizeof(uint32_t);
         }
     }
-    std::filesystem::rename(tmp, cache_file_, ec);
-    dirty_ = false;
-    LOGR("vk_sh: saved %zu SPIR-V shaders to %s", spv_cache_.size(), cache_file_.c_str());
+}
+
+bool ShaderCache::SaveSnapshot(std::vector<uint8_t>& out, uint64_t& version, size_t& count) {
+    std::lock_guard<std::mutex> lk(lock_);
+    if (!dirty_ || cache_file_.empty()) return false;
+    SerializeLocked(out);
+    version = version_;
+    count = spv_cache_.size();
+    return true;
+}
+
+void ShaderCache::MarkSaved(uint64_t version) {
+    std::lock_guard<std::mutex> lk(lock_);
+    if (version_ == version) dirty_ = false;
+}
+
+void ShaderCache::FlushToDisk() {
+    std::vector<uint8_t> bytes;
+    uint64_t version = 0;
+    size_t count = 0;
+    {
+        std::lock_guard<std::mutex> lk(lock_);
+        if (!dirty_ || cache_file_.empty()) return;
+        SerializeLocked(bytes);
+        version = version_;
+        count = spv_cache_.size();
+    }
+    if (!WriteFileAtomic(cache_file_, bytes.data(), bytes.size())) {
+        LOGW("vk_sh: failed to write %s", cache_file_.string().c_str());
+        return;
+    }
+    MarkSaved(version);
+    LOGR("vk_sh: saved %zu SPIR-V shaders to %s", count, cache_file_.string().c_str());
 }
 
 void ShaderCache::Shutdown() {
@@ -1063,6 +1139,7 @@ VkShaderModule ShaderCache::GetOrCompile(uint64_t key, bool is_fragment,
         auto [ins, _] = spv_cache_.emplace(full_key, std::move(spv));
         spv_ptr = &ins->second;
         dirty_ = true;
+        ++version_;
         ++misses_;
     }
 

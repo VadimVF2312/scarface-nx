@@ -30,11 +30,22 @@ std::string BlitPsGlsl();
 std::string ClearPsGlsl();
 std::string DepthCopyPsGlsl();
 
+// Writes data to a temporary sibling and atomically replaces dst. FatFs (Switch SD) refuses to rename over an
+// existing file, so the destination is removed first and a plain copy is used as the fallback.
+bool WriteFileAtomic(const std::filesystem::path& dst, const void* data, size_t size);
+
 class ShaderCache {
 public:
     bool Init(VkDevice device, const std::filesystem::path& cache_file);
     void Shutdown();
     void FlushToDisk();
+
+    // Off-thread saving: serializes the dirty cache into an in-memory file image on the calling thread. The caller
+    // writes the bytes elsewhere and then calls MarkSaved(version) so only shaders compiled since the snapshot stay
+    // dirty. Returns false when there is nothing new to save.
+    bool SaveSnapshot(std::vector<uint8_t>& out, uint64_t& version, size_t& count);
+    void MarkSaved(uint64_t version);
+    const std::filesystem::path& CacheFile() const { return cache_file_; }
 
     VkShaderModule GetOrCompile(uint64_t key, bool is_fragment, const std::string& glsl);
     VkShaderModule GetOrCompile(uint64_t key, bool is_fragment, const std::function<std::string()>& build_glsl);
@@ -45,12 +56,14 @@ public:
 
 private:
     void LoadFromDisk();
+    void SerializeLocked(std::vector<uint8_t>& out) const;
 
     VkDevice device_ = VK_NULL_HANDLE;
     std::filesystem::path cache_file_;
     std::unordered_map<uint64_t, VkShaderModule> modules_;
     std::unordered_map<uint64_t, std::vector<uint32_t>> spv_cache_;
     bool dirty_ = false;
+    uint64_t version_ = 0;
     size_t misses_ = 0;
     size_t disk_hits_ = 0;
     std::mutex lock_;

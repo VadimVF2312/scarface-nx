@@ -185,6 +185,26 @@ private:
     std::string vk_version_;
     std::thread save_thread_;
     std::atomic<bool> save_in_flight_{false};
+
+#ifdef __SWITCH__
+    // The Switch context snapshots caches on the render thread and a low-priority writer thread stores them, so SD
+    // card latency never blocks presentation.
+    struct CacheSaveJob {
+        std::vector<uint8_t> shader_bytes;
+        uint64_t shader_version = 0;
+        size_t shader_count = 0;
+        std::vector<uint8_t> pipeline_bytes;
+        bool has_shader = false;
+        bool has_pipeline = false;
+    };
+    void CacheWriterLoop();
+    void StopCacheWriter();
+
+    std::mutex cache_save_mutex_;
+    std::condition_variable cache_save_cv_;
+    CacheSaveJob pending_cache_job_{};
+    bool cache_writer_stop_ = false;
+#endif
 };
 
 }  // namespace vk

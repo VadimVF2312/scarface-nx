@@ -10,6 +10,7 @@
 #include <cstring>
 #include <cxxabi.h>
 #include <exception>
+#include <filesystem>
 #include <malloc.h>
 #include <mutex>
 #include <new>
@@ -89,6 +90,7 @@ namespace port {
 namespace {
 
 bool g_stderr = true;
+std::string g_root = "sdmc:/switch/scarfacenx";
 
 FILE* g_terminate_file = nullptr;
 FILE* g_allocfail_file = nullptr;
@@ -185,8 +187,12 @@ std::atomic<Handle> g_core_owner[3] = {};
 
 }  // namespace
 
+void SetRoot(const std::string& root) { g_root = root; }
+const std::string& Root() { return g_root; }
+
 void Breadcrumb(const char* step) {
-    if (FILE* f = std::fopen("sdmc:/switch/scarfacenx/boot.txt", "a")) {
+    const std::string path = g_root + "/boot.txt";
+    if (FILE* f = std::fopen(path.c_str(), "a")) {
         std::fprintf(f, "%llu ms %s\n", (unsigned long long)NowMs(), step);
         std::fclose(f);
     }
@@ -254,6 +260,8 @@ void NameThread(const char* name) { pthread_setname_np(pthread_self(), name); }
 void ThreadEnded() {}
 
 void Init(int, char**) {
+    std::error_code ec;
+    std::filesystem::create_directories(std::filesystem::path(g_root) / "logs", ec);
     Breadcrumb("port init");
     u64 total = 0, used = 0;
     svcGetInfo(&total, InfoType_TotalMemorySize, CUR_PROCESS_HANDLE, 0);
@@ -265,8 +273,10 @@ void Init(int, char**) {
     LOGR("heap: %p..%p, arena %u MiB, free %u MiB", static_cast<void*>(fake_heap_start),
          static_cast<void*>(fake_heap_end), unsigned(mi.arena) >> 20, unsigned(mi.fordblks) >> 20);
     HeapTrace("init");
-    g_terminate_file = std::fopen("sdmc:/switch/scarfacenx/logs/terminate.txt", "w");
-    g_allocfail_file = std::fopen("sdmc:/switch/scarfacenx/logs/allocfail.txt", "w");
+    const std::string terminate_path = g_root + "/logs/terminate.txt";
+    const std::string allocfail_path = g_root + "/logs/allocfail.txt";
+    g_terminate_file = std::fopen(terminate_path.c_str(), "w");
+    g_allocfail_file = std::fopen(allocfail_path.c_str(), "w");
     if (g_allocfail_file) std::setvbuf(g_allocfail_file, nullptr, _IONBF, 0);
     std::set_terminate(OnTerminate);
     appletSetCpuBoostMode(ApmCpuBoostMode_Normal);
@@ -392,7 +402,8 @@ void __libnx_exception_handler(ThreadExceptionDump* ctx) {
     port::Breadcrumb(step);
     // Write the report before touching the log: the faulting thread may hold its mutex, and LOGE would deadlock the
     // handler before crash.txt exists.
-    if (FILE* f = std::fopen("sdmc:/switch/scarfacenx/logs/crash.txt", "w")) {
+    const std::string crash_path = port::Root() + "/logs/crash.txt";
+    if (FILE* f = std::fopen(crash_path.c_str(), "w")) {
         std::fprintf(f, "exception %u\npc  elf +%llX\nlr  elf +%llX\nsp  %llX\nfar %llX (guest %08llX)\n",
                      ctx->error_desc, (unsigned long long)(ctx->pc.x - start), (unsigned long long)(ctx->lr.x - start),
                      (unsigned long long)ctx->sp.x, (unsigned long long)far,

@@ -1,5 +1,5 @@
-// scarface-nx: the Switch front end. It reads the extracted Xbox image from sdmc:/switch/scarfacenx/game, boots the
-// recompiled title through the shared runtime, and keeps the applet alive while the game's threads run.
+// scarface-nx: the Switch front end. It reads the extracted Xbox image from the data root's game folder, boots
+// the recompiled title through the shared runtime, and keeps the applet alive while the game's threads run.
 #include <switch.h>
 
 #include <algorithm>
@@ -31,7 +31,33 @@ extern "C" u32 __nx_nv_transfermem_size;
 
 namespace {
 
-const std::filesystem::path kRoot = "sdmc:/switch/scarfacenx";
+std::filesystem::path DetectRoot(int argc, char** argv) {
+    const std::filesystem::path fallback = "sdmc:/switch/scarfacenx";
+    if (argc <= 0 || !argv || !argv[0] || !argv[0][0]) return fallback;
+    const std::filesystem::path arg(argv[0]);
+    std::error_code ec;
+    if (!arg.has_parent_path()) return fallback;
+    const std::filesystem::path parent = arg.parent_path();
+
+    // Preferred/portable: the NRO lives inside the data folder (sdmc:/switch/scarfacenx/scarfacenx.nro) or the
+    // game files are already next to it.
+    const bool parent_has_game = std::filesystem::exists(parent / "game" / "default.xbe", ec) ||
+                                 std::filesystem::exists(parent / "default.xbe", ec) ||
+                                 std::filesystem::exists(parent / "game", ec);
+    if (parent.filename() == "scarfacenx" || parent_has_game) return parent;
+
+    // Legacy layout: sdmc:/switch/scarfacenx.nro with data in sdmc:/switch/scarfacenx/.
+    const std::filesystem::path sibling = parent / "scarfacenx";
+    if (std::filesystem::is_directory(sibling, ec) || parent.filename() == "switch") return sibling;
+
+    // Old "NRO anywhere, fixed data dir" case.
+    const bool fallback_has_game = std::filesystem::exists(fallback / "game" / "default.xbe", ec) ||
+                                   std::filesystem::exists(fallback / "default.xbe", ec);
+    if (fallback_has_game) return fallback;
+
+    // Portable fallback: keep data next to the NRO.
+    return parent;
+}
 
 std::filesystem::path FindFileIgnoreCase(const std::filesystem::path& dir, const char* target) {
     std::error_code ec;
@@ -95,13 +121,15 @@ void ApplyOutputResolution() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    port::Breadcrumb("main");
+    const std::filesystem::path root = DetectRoot(argc, argv);
+    port::SetRoot(root.string());
     std::error_code ec;
-    std::filesystem::create_directories(kRoot / "logs", ec);
-    std::filesystem::create_directories(kRoot / "hdd", ec);
-    app::SetExeDir(kRoot);
-    logx::Init((kRoot / "logs").string(), app::kGame.log);
-    LOGR("scarface-nx: Switch build starting");
+    std::filesystem::create_directories(root / "logs", ec);
+    std::filesystem::create_directories(root / "hdd", ec);
+    app::SetExeDir(root);
+    logx::Init((root / "logs").string(), app::kGame.log);
+    LOGR("scarface-nx: Switch build starting (root=%s)", root.string().c_str());
+    port::Breadcrumb("main");
 
     port::Init(argc, argv);
     app::Load();
@@ -111,14 +139,14 @@ int main(int argc, char** argv) {
     if (app::kGame.init) app::kGame.init();
     input::Init();
 
-    std::filesystem::path game_dir = kRoot / "game";
+    std::filesystem::path game_dir = root / "game";
     std::filesystem::path xbe_path = FindFileIgnoreCase(game_dir, IMAGE_XBE);
     if (xbe_path.empty()) {
-        game_dir = kRoot;
+        game_dir = root;
         xbe_path = FindFileIgnoreCase(game_dir, IMAGE_XBE);
     }
     if (xbe_path.empty()) {
-        const std::string text = std::string("default.xbe was not found in ") + (kRoot / "game").string() +
+        const std::string text = std::string("default.xbe was not found in ") + (root / "game").string() +
                                  " (and not beside the NRO). Copy the extracted disc there.";
         port::Fatal("Scarface: The World Is Yours", text);
         port::Exit(1);
@@ -129,7 +157,7 @@ int main(int argc, char** argv) {
         port::Exit(1);
     }
     LOGI("boot: game %s (%zu bytes), data %s", xbe_path.string().c_str(), xbe.size(),
-         (kRoot / "hdd").string().c_str());
+         (root / "hdd").string().c_str());
 
 #ifdef SCARFACE_SWITCH_VULKAN
     // The render thread the game starts during boot asks vk::ActiveContext() for its device, so the context (instance,
@@ -140,7 +168,7 @@ int main(int argc, char** argv) {
     setenv("MESA_SHADER_CACHE_DISABLE", "true", 1);
     port::Breadcrumb("vk init");
     static vk::Context vk_context;
-    if (!vk_context.Init(nullptr, kRoot / "cache")) {
+    if (!vk_context.Init(nullptr, root / "cache")) {
         port::Fatal("Scarface: The World Is Yours",
                     "The Vulkan renderer could not be started. See " + logx::Path() + ".");
         port::Exit(1);
@@ -149,7 +177,7 @@ int main(int argc, char** argv) {
 #endif
 
     port::Breadcrumb("guest boot");
-    if (!kernel::Boot(std::move(xbe), IMAGE_XBE, game_dir.string(), (kRoot / "hdd").string())) {
+    if (!kernel::Boot(std::move(xbe), IMAGE_XBE, game_dir.string(), (root / "hdd").string())) {
         port::Fatal("Scarface: The World Is Yours", "The game could not be booted; see " + logx::Path() + ".");
         port::Exit(1);
     }

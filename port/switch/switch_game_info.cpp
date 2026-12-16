@@ -11,7 +11,7 @@ const app::GameInfo app::kGame = {
     .log = "scarface",
     .settings = "settings.toml",
     .splash = L"splash",
-    .missing = L"Put the game's files in sdmc:/switch/scarfacenx/game: default.xbe with its folders beside it.",
+    .missing = L"Put the game's files in the scarfacenx/game folder (next to scarfacenx.nro): default.xbe with its folders beside it.",
     .images = {{"default.xbe", "Scarface"}},
     .options = {{"kbm", &kbm::enabled, nullptr, "Keyboard and mouse (opt-in)"},
                 {"kbm_invert_y", &kbm::invert_y, nullptr, "Invert mouse Y"},

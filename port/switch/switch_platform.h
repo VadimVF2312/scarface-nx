@@ -19,6 +19,10 @@ void Breadcrumb(const char* step);
 // a message the player must see before the game exits
 void Fatal(const std::string& title, const std::string& text);
 
+// the data root (defaults to sdmc:/switch/scarfacenx; main may point it at the folder the NRO was launched from)
+void SetRoot(const std::string& root);
+const std::string& Root();
+
 // a host thread's stack (recompiled code nests host frames as deep as the guest's calls)
 size_t ThreadStackSize();
 void ThreadStarted();

@@ -46,8 +46,8 @@
 ```text
 sdmc:/
 └── switch/
-    ├── scarfacenx.nro                  ← scarfacenx.nro из релиза
-    └── scarfacenx/
+    └── scarfacenx/                     ← папка приложения
+        ├── scarfacenx.nro              ← scarfacenx.nro из релиза
         ├── game/                       ← содержимое папки с игрой (НЕ папка Scarface целиком)
         │   ├── default.xbe
         │   ├── cement.rcf
@@ -59,28 +59,32 @@ sdmc:/
         │   ├── settings.toml           ← settings.toml из релиза
         │   └── img/
         │       └── dspimage.bin
-        ├── hdd/                        ← создаст NRO (сейвы)
-        ├── logs/                       ← создаст NRO (логи)
-        └── cache/                      ← создаст NRO (кэш шейдеров)
+        ├── hdd/                        ← появится сам (сейвы)
+        ├── logs/                       ← появится сам (логи)
+        └── cache/                      ← появится сам (кэш шейдеров)
 ```
 
-1. Скопировать `scarfacenx.nro` в `sdmc:/switch/scarfacenx.nro`.
-2. Скопировать **содержимое** папки с игрой в `sdmc:/switch/scarfacenx/game/`
+1. Создать папку `sdmc:/switch/scarfacenx/` (если её нет).
+2. Скопировать `scarfacenx.nro` в `sdmc:/switch/scarfacenx/scarfacenx.nro`.
+3. Скопировать **содержимое** папки с игрой в `sdmc:/switch/scarfacenx/game/`
    (не саму папку `Scarface`; в `game/` должно быть 43 файла).
-3. Скопировать `settings.toml` в `sdmc:/switch/scarfacenx/game/settings.toml`.
+4. Скопировать `settings.toml` в `sdmc:/switch/scarfacenx/game/settings.toml`.
 
 Если `game/settings.toml` отсутствует, NRO при первом запуске создаст
-`sdmc:/switch/scarfacenx/settings.toml` из встроенных значений. Если есть оба файла,
-используется `game/settings.toml`.
+`sdmc:/switch/scarfacenx/settings.toml` (в папке приложения) из встроенных значений.
+Если есть оба файла, используется `game/settings.toml`.
+
+> Старый вариант тоже поддерживается (для совместимости): `sdmc:/switch/scarfacenx.nro` + данные в
+> `sdmc:/switch/scarfacenx/`. Рекомендуемый — держать NRO и данные вместе в `sdmc:/switch/scarfacenx/`.
 
 ## Запуск
 
 1. На главном экране Switch наведитесь на любую установленную игру, зажмите **R** и запустите её —
    откроется hbmenu в режиме title takeover.
-2. В hbmenu откройте `switch/scarfacenx.nro`.
+2. В hbmenu откройте `scarfacenx/scarfacenx.nro`.
 3. Первый запуск может занять время: компилируются шейдеры и загружаются RCF.
 
-- Логи: `sdmc:/switch/scarfacenx/logs/scarface_*.log`, `boot.txt`.
+- Логи: `sdmc:/switch/scarfacenx/logs/scarface_*.log`, `boot.txt` (внутри папки приложения).
 - Сейвы: `sdmc:/switch/scarfacenx/hdd/`.
 - Если старый профиль вызывает ошибку — удалите папку `hdd` целиком и создайте профиль заново.
 

@@ -116,8 +116,7 @@
   в ELF присутствуют `vkCreateInstance`, `vkCreateViSurfaceNN`, `vkCmdBlitImage`,
   `glslang::GlslangToSpv`, `switch_vk::CompileGlslToSpv`, `nwindowQueueBuffer`. В NRO входит
   save-fix `files.cpp` (unbuffered/seek/flush/живой размер), иконка 16 325 Б (совпадает с
-  `port/switch/scarfacenx_icon.jpg`) и `settings.toml` (встроенный default + поддержка
-  `game/settings.toml`).
+  `port/switch/scarfacenx_icon.jpg`) и `settings.toml` (встроенный default; хранится только в папке приложения).
 - Headless-прогон upstream littlerecomp в WSL: 1801 кадр, 1797 draw-вызовов, dsound инициализирован
   (`~/sf_run/logs/scarface.log`).
 

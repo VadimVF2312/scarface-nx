@@ -81,7 +81,7 @@
   На консоли ещё не запускался.
 - **NRO `icon-settings`** (SHA-1 `92D9C29A…`, 34 516 989 Б): save-fix + встроенная иконка 16 325 Б
   (обложка с надписью `SCARFACE THE WORLD IS YOURS`, SHA-1 совпадает с `port/switch/scarfacenx_icon.jpg`)
-  + `settings.toml` (встроенный default, `game/settings.toml` в приоритете). NACP: `Scarface: The World Is Yours`.
+  + `settings.toml` (встроенный default; на Switch используется только `sdmc:/switch/scarfacenx/settings.toml`). NACP: `Scarface: The World Is Yours`.
   На консоли ещё не запускался.
 - Все 64 партиции генерированного кода компилируются devkitA64 GCC 15.2.0 (container `devkitpro/devkita64:latest`).
 - Vulkan-слой (`switch_vk_context.cpp`, `switch_glslang.cpp`, `vk_backend.cpp`, `vk_shaders.cpp`,

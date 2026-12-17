@@ -1,5 +1,5 @@
 # scarface-nx settings
-# SD path: sdmc:/switch/scarfacenx/settings.toml
+# SD path: sdmc:/switch/scarfacenx/settings.toml (app folder only)
 # Restart the game after editing.
 
 # Output buffer size. 1280x720 is the handheld panel and the safe default.

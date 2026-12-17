@@ -38,13 +38,13 @@ sdmc:/
 └── switch/
     ├── scarfacenx.nro                  ← build/switch-vk/scarfacenx.nro (34 537 469 Б)
     └── scarfacenx/
+        ├── settings.toml               ← настройки (только эта папка)
         ├── game/
         │   ├── default.xbe             ← 4 718 592 Б
         │   ├── cement.rcf, movies.rcf
         │   ├── char_snd1..4.rcf
         │   ├── sound1..32.rcf
         │   ├── saveimage.xbx, titleimage.xbx
-        │   ├── settings.toml            ← настройки (можно править)
         │   └── img/dspimage.bin
         ├── hdd/                        ← создаст сам NRO (сейвы)
         ├── logs/                       ← создаст сам NRO (scarface_001.log, crash.txt)
@@ -76,14 +76,13 @@ powershell -ExecutionPolicy Bypass -File scripts\check_sd_layout.ps1 -SdRoot E:\
 
 ## 3. Настройки: `settings.toml`
 
-Файл настроек лежит рядом с игрой и копируется вместе с ней:
+Файл настроек хранится только в папке приложения (рядом с NRO):
 
 ```
-sdmc:/switch/scarfacenx/game/settings.toml
+sdmc:/switch/scarfacenx/settings.toml
 ```
 
-Если его нет, NRO при первом запуске создаст `sdmc:/switch/scarfacenx/settings.toml` из встроенных
-значений. Если есть оба файла, используется `game/settings.toml`.
+Если файла нет, NRO при первом запуске создаст его из встроенных значений.
 
 | Ключ | Значение | Что делает |
 |---|---|---|
@@ -145,8 +144,8 @@ ZL/ZR = LT/RT (прицел/огонь), L/R = white/black, стики = сти�
    **17 941 Б (0x4615)**, в логе — строки `files: save open/read/write/query`; после перезапуска
    прогресс должен загрузиться.
 5. **Настройки/иконка**: в hbmenu у NRO должна быть обложка с надписью `SCARFACE THE WORLD IS YOURS`,
-   имя — `Scarface: The World Is Yours`. Измените `game/settings.toml` (например, `output_width=1920`,
-   `output_height=1080` в docked) и перезапустите: в логе должны быть `settings: using .../game/settings.toml`,
+   имя — `Scarface: The World Is Yours`. Измените `sdmc:/switch/scarfacenx/settings.toml` (например, `output_width=1920`,
+   `output_height=1080` в docked) и перезапустите: в логе должна быть строка `settings: using .../switch/scarfacenx/settings.toml`,
    `settings: output=1920x1080`, `display: output buffer 1920x1080`, `vk: swapchain 1920x1080`.
    Если размер не принят — будет `display: ... failed ... keeping 1280x720`.
 6. Если консоль показала ошибку Atmosphere — код ошибки и, если есть,

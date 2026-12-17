@@ -19,7 +19,7 @@
 
 - **Релиз v0.1.0 (обновлён, fix фризов/вылетов):** https://github.com/VadimVF2312/scarface-nx/releases/tag/v0.1.0
 - `scarfacenx.nro` — 34 537 469 Б, SHA-1 `5468BC6FA2BB27FCE3FB01DEF3BC9A1D22BB1F2C`
-- `settings.toml` — 923 Б, SHA-1 `3A0F7832BBC15600926C6BBBF836EA34E76AA06A`
+- `settings.toml` — 865 Б, SHA-1 `C2B60F950207BF856479186270C5CE7ADAC069A0`
 - `INSTALL.txt` — инструкция по установке
 - `SHA256SUMS.txt` — контрольные суммы SHA-256
 
@@ -48,6 +48,7 @@ sdmc:/
 └── switch/
     └── scarfacenx/                     ← папка приложения
         ├── scarfacenx.nro              ← scarfacenx.nro из релиза
+        ├── settings.toml               ← settings.toml из релиза (можно править)
         ├── game/                       ← содержимое папки с игрой (НЕ папка Scarface целиком)
         │   ├── default.xbe
         │   ├── cement.rcf
@@ -56,7 +57,6 @@ sdmc:/
         │   ├── sound1..32.rcf
         │   ├── saveimage.xbx
         │   ├── titleimage.xbx
-        │   ├── settings.toml           ← settings.toml из релиза
         │   └── img/
         │       └── dspimage.bin
         ├── hdd/                        ← появится сам (сейвы)
@@ -66,13 +66,12 @@ sdmc:/
 
 1. Создать папку `sdmc:/switch/scarfacenx/` (если её нет).
 2. Скопировать `scarfacenx.nro` в `sdmc:/switch/scarfacenx/scarfacenx.nro`.
-3. Скопировать **содержимое** папки с игрой в `sdmc:/switch/scarfacenx/game/`
-   (не саму папку `Scarface`; в `game/` должно быть 43 файла).
-4. Скопировать `settings.toml` в `sdmc:/switch/scarfacenx/game/settings.toml`.
+3. Скопировать `settings.toml` в `sdmc:/switch/scarfacenx/settings.toml`.
+4. Скопировать **содержимое** папки с игрой в `sdmc:/switch/scarfacenx/game/`
+   (не саму папку `Scarface`; внутри `game/` должен лежать `default.xbe` и остальные файлы игры).
 
-Если `game/settings.toml` отсутствует, NRO при первом запуске создаст
-`sdmc:/switch/scarfacenx/settings.toml` (в папке приложения) из встроенных значений.
-Если есть оба файла, используется `game/settings.toml`.
+`settings.toml` хранится только в папке приложения `sdmc:/switch/scarfacenx/`.
+Если файла нет, NRO при первом запуске создаст `sdmc:/switch/scarfacenx/settings.toml` из встроенных значений.
 
 > Старый вариант тоже поддерживается (для совместимости): `sdmc:/switch/scarfacenx.nro` + данные в
 > `sdmc:/switch/scarfacenx/`. Рекомендуемый — держать NRO и данные вместе в `sdmc:/switch/scarfacenx/`.

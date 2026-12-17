@@ -141,18 +141,11 @@ void Load() {
     s.experimental_60fps = false;
     g_render_scale = 1.0f;
 
-    // A settings.toml next to default.xbe travels with the game folder and wins; otherwise the copy beside the NRO
-    // is used. If neither exists, the copy beside the NRO is created from the defaults embedded in the binary.
-    const std::filesystem::path game_path = ExeDir() / "game" / "settings.toml";
-    const std::filesystem::path root_path = ExeDir() / "settings.toml";
+    // settings.toml lives only in the app/NRO folder (sdmc:/switch/scarfacenx/). If it does not exist yet,
+    // create it from the defaults embedded in the binary.
+    const std::filesystem::path path = ExeDir() / "settings.toml";
     std::error_code ec;
-    std::filesystem::path path;
-    if (std::filesystem::exists(game_path, ec)) {
-        path = game_path;
-    } else if (std::filesystem::exists(root_path, ec)) {
-        path = root_path;
-    } else {
-        path = root_path;
+    if (!std::filesystem::exists(path, ec)) {
         std::ofstream out(path, std::ios::binary | std::ios::trunc);
         if (out) {
             out.write(kDefaultSettings, std::string_view(kDefaultSettings).size());
